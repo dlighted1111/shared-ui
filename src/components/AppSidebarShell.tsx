@@ -153,9 +153,9 @@ function shouldRenderBadge(badge: AppSidebarBadge | null | undefined): badge is 
 
 function renderIcon(icon: AppSidebarIcon | undefined, collapsed: boolean): ReactNode {
   if (!icon) return null;
-  if (isValidElement(icon)) {
-    return cloneElement(icon as React.ReactElement, {
-      className: cx("shrink-0", (icon as React.ReactElement).props.className),
+  if (isValidElement<{ className?: string }>(icon)) {
+    return cloneElement(icon, {
+      className: cx("shrink-0", icon.props.className),
     });
   }
   if (
