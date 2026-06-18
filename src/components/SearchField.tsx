@@ -30,7 +30,7 @@ export interface SearchFieldProps
 
 const DEFAULT_CONTAINER_CLASS = "relative";
 const DEFAULT_INPUT_CLASS =
-  "h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50";
+  "h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-0 focus:border-input focus-visible:outline-none focus-visible:ring-0 focus-visible:border-input disabled:cursor-not-allowed disabled:opacity-50";
 const DEFAULT_LEADING_CLASS =
   "absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground";
 const DEFAULT_CLEAR_BUTTON_CLASS =
