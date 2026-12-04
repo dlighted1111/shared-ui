@@ -202,6 +202,40 @@ function arraysEqual(a: string[], b: string[]): boolean {
   return true;
 }
 
+function insertAfterPredecessor(
+  order: string[],
+  key: string,
+  reference: readonly string[]
+) {
+  for (let index = reference.indexOf(key) - 1; index >= 0; index -= 1) {
+    const position = order.indexOf(reference[index]);
+    if (position < 0) continue;
+    order.splice(position + 1, 0, key);
+    return;
+  }
+  order.unshift(key);
+}
+
+function mergeColumnOrder(
+  previousOrder: readonly string[],
+  visibleColumns: readonly string[],
+  columnKeys: readonly string[]
+): string[] {
+  const columnKeySet = new Set(columnKeys);
+  const order: string[] = [];
+  for (const key of visibleColumns) {
+    if (columnKeySet.has(key) && !order.includes(key)) order.push(key);
+  }
+  const previousKeys = previousOrder.filter((key) => columnKeySet.has(key));
+  for (const key of previousKeys) {
+    if (!order.includes(key)) insertAfterPredecessor(order, key, previousKeys);
+  }
+  for (const key of columnKeys) {
+    if (!order.includes(key)) insertAfterPredecessor(order, key, columnKeys);
+  }
+  return order;
+}
+
 export function ColumnOrderPicker({
   columns,
   visibleColumns,
@@ -231,36 +265,22 @@ export function ColumnOrderPicker({
     [disabledKeys]
   );
   const visibleKeySet = useMemo(() => new Set(visibleColumns), [visibleColumns]);
-
-  const orderedColumns = useMemo(() => {
-    const byKey = new Map(columns.map((column) => [column.key, column]));
-    const seen = new Set<string>();
-    const ordered: ColumnVisibilityOption[] = [];
-
-    for (const key of visibleColumns) {
-      const column = byKey.get(key);
-      if (!column || seen.has(key)) continue;
-      ordered.push(column);
-      seen.add(key);
-    }
-
-    for (const column of columns) {
-      if (seen.has(column.key)) continue;
-      ordered.push(column);
-      seen.add(column.key);
-    }
-
-    return ordered;
-  }, [columns, visibleColumns]);
+  const columnKeys = useMemo(
+    () => columns.map((column) => column.key),
+    [columns]
+  );
+  const [columnOrder, setColumnOrder] = useState<string[]>([]);
 
   const orderedKeys = useMemo(
-    () => orderedColumns.map((column) => column.key),
-    [orderedColumns]
+    () => mergeColumnOrder(columnOrder, visibleColumns, columnKeys),
+    [columnKeys, columnOrder, visibleColumns]
   );
-  const keyIndexMap = useMemo(
-    () => new Map(orderedKeys.map((key, index) => [key, index])),
-    [orderedKeys]
-  );
+  const orderedColumns = useMemo(() => {
+    const byKey = new Map(columns.map((column) => [column.key, column]));
+    return orderedKeys
+      .map((key) => byKey.get(key))
+      .filter((column): column is ColumnVisibilityOption => Boolean(column));
+  }, [columns, orderedKeys]);
   const filteredColumns = useMemo(() => {
     if (!normalizedSearch) return orderedColumns;
     return orderedColumns.filter((column) =>
@@ -270,6 +290,7 @@ export function ColumnOrderPicker({
 
   const toggleColumn = useCallback(
     (key: string) => {
+      setColumnOrder(orderedKeys);
       const checked = visibleKeySet.has(key);
       if (checked) {
         onVisibleColumnsChange(
@@ -278,12 +299,18 @@ export function ColumnOrderPicker({
         return;
       }
 
-      const nextVisible = [...visibleColumns, key].sort(
-        (a, b) => (keyIndexMap.get(a) ?? 0) - (keyIndexMap.get(b) ?? 0)
-      );
+      const nextVisibleKey = orderedKeys
+        .slice(orderedKeys.indexOf(key) + 1)
+        .find((columnKey) => visibleKeySet.has(columnKey));
+      const insertIndex =
+        nextVisibleKey === undefined
+          ? visibleColumns.length
+          : visibleColumns.indexOf(nextVisibleKey);
+      const nextVisible = [...visibleColumns];
+      nextVisible.splice(insertIndex, 0, key);
       onVisibleColumnsChange(nextVisible);
     },
-    [keyIndexMap, onVisibleColumnsChange, visibleColumns, visibleKeySet]
+    [onVisibleColumnsChange, orderedKeys, visibleColumns, visibleKeySet]
   );
   const toggleableKeys = useMemo(
     () => orderedKeys.filter((key) => !disabledKeySet.has(key)),
@@ -302,6 +329,7 @@ export function ColumnOrderPicker({
   }, [allToggleableChecked, someToggleableChecked]);
   const handleToggleAll = useCallback(
     (nextChecked: boolean) => {
+      setColumnOrder(orderedKeys);
       if (nextChecked) {
         onVisibleColumnsChange(orderedKeys);
         return;
@@ -353,6 +381,7 @@ export function ColumnOrderPicker({
       if (fromIndex < 0 || toIndex < 0) return;
 
       const reordered = arrayMove(orderedKeys, fromIndex, toIndex);
+      setColumnOrder(reordered);
       const nextVisible = reordered.filter((key) => visibleKeySet.has(key));
       if (arraysEqual(nextVisible, visibleColumns)) return;
       onVisibleColumnsChange(nextVisible);
